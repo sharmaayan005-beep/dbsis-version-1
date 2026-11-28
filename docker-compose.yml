@@ -1,0 +1,22 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    environment:
+      CI_ENVIRONMENT: production
+      # Override if using a different base URL or MySQL database:
+      # app_baseURL: http://localhost:8080/
+      # database_default_hostname: db
+      # database_default_database: dbsis
+      # database_default_username: dbsis
+      # database_default_password: secret
+      # database_default_port: 3306
+    volumes:
+      - dbsis_writable:/var/www/html/writable
+    restart: unless-stopped
+
+volumes:
+  dbsis_writable:

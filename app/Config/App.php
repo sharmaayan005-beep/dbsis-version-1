@@ -199,4 +199,38 @@ class App extends BaseConfig
      * @see http://www.w3.org/TR/CSP/
      */
     public bool $CSPEnabled = false;
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        $hasExplicitBaseUrl = false;
+        foreach (['app.baseURL', 'app_baseURL'] as $envKey) {
+            $val = $_ENV[$envKey] ?? $_SERVER[$envKey] ?? getenv($envKey);
+            if (is_string($val) && trim($val) !== '') {
+                $hasExplicitBaseUrl = true;
+                break;
+            }
+        }
+
+        if (! $hasExplicitBaseUrl) {
+            $externalUrl = $_ENV['RENDER_EXTERNAL_URL']
+                ?? $_SERVER['RENDER_EXTERNAL_URL']
+                ?? getenv('RENDER_EXTERNAL_URL');
+
+            if (is_string($externalUrl) && trim($externalUrl) !== '') {
+                $this->baseURL = rtrim(trim($externalUrl), '/') . '/';
+            } elseif (PHP_SAPI !== 'cli' && ! empty($_SERVER['HTTP_HOST'])) {
+                $scriptName = (string) ($_SERVER['SCRIPT_NAME'] ?? '');
+                if ($scriptName === '/index.php' || ! str_starts_with($scriptName, '/dbsis-ci4/')) {
+                    $forwardedProto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+                    $isHttps        = (! empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                        || $forwardedProto === 'https'
+                        || ((string) ($_SERVER['SERVER_PORT'] ?? '') === '443');
+
+                    $this->baseURL = ($isHttps ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . '/';
+                }
+            }
+        }
+    }
 }
