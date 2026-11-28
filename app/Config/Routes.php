@@ -14,8 +14,10 @@ $routes->post('login', 'AuthController::attemptLogin');
 $routes->get('logout', 'AuthController::logout');
 $routes->match(['GET', 'POST'], 'setup-admin', 'AuthController::setupAdmin');
 
-// --- Dashboard & Notifications (authenticated) ---
+// --- Dashboard, Profile & Notifications (authenticated) ---
 $routes->get('/', 'DashboardController::index', ['filter' => 'auth']);
+$routes->match(['GET', 'POST'], 'profile', 'ProfileController::index', ['filter' => 'auth']);
+$routes->post('profile/password', 'ProfileController::updatePassword', ['filter' => 'auth']);
 $routes->get('notifications', 'NotificationController::index', ['filter' => 'auth']);
 $routes->post('notifications', 'NotificationController::handlePost', ['filter' => 'auth']);
 

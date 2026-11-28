@@ -553,6 +553,12 @@ body.sidebar-collapsed .erp-nav-link[data-tooltip]:focus-visible::after {
     border-color: var(--border-strong);
 }
 
+.erp-top-icon-btn.active {
+    background: var(--brand-soft);
+    color: var(--brand);
+    border-color: var(--brand);
+}
+
 .erp-notif-badge {
     position: absolute;
     top: -5px;

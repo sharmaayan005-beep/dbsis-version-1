@@ -30,11 +30,13 @@ if ($isStudent) {
         ['label' => 'Fees & Online Payment', 'group' => 'My Finance', 'url' => site_url('student/fees'), 'keywords' => 'fee payment invoice dues receipt'],
         ['label' => 'Campus Notices', 'group' => 'Updates', 'url' => site_url('student/notices'), 'keywords' => 'circulars announcements'],
         ['label' => 'Notifications Center', 'group' => 'Updates', 'url' => site_url('notifications'), 'keywords' => 'alerts unread'],
+        ['label' => 'My Profile & Personal Details', 'group' => 'Account', 'url' => site_url('profile'), 'keywords' => 'profile account personal details password'],
     ];
 } else {
     $quickNavRoutes = [
         ['label' => 'Dashboard', 'group' => 'Overview', 'url' => site_url('/'), 'keywords' => 'home metrics summary'],
         ['label' => 'Notifications Center', 'group' => 'Overview', 'url' => site_url('notifications'), 'keywords' => 'alerts unread messages'],
+        ['label' => 'My Profile & Personal Details', 'group' => 'Account', 'url' => site_url('profile'), 'keywords' => 'profile account personal details password'],
     ];
 }
 
@@ -445,6 +447,13 @@ if (localStorage.getItem('dbsis_sidebar_collapsed') === '1' && window.innerWidth
                     </div>
                 </div>
 
+                <a href="<?= site_url('profile') ?>"
+                   class="erp-top-icon-btn <?= $isNavPrefix('profile') ? 'active' : '' ?>"
+                   aria-label="My Profile &amp; Personal Details"
+                   title="My Profile &amp; Personal Details">
+                    <?= erpIcon('user', 16) ?>
+                </a>
+
                 <div class="erp-top-dropdown-wrap" id="userMenuWrap">
                     <button type="button" class="erp-user erp-user-btn" id="userMenuToggle" aria-haspopup="menu" aria-expanded="false" aria-controls="userMenuPanel">
                         <span class="erp-avatar" aria-hidden="true"><?= e($adminInitial) ?></span>
@@ -466,6 +475,10 @@ if (localStorage.getItem('dbsis_sidebar_collapsed') === '1' && window.innerWidth
                             <a href="<?= site_url($isStudent ? 'student' : '/') ?>" class="erp-dropdown-item" role="menuitem">
                                 <?= erpIcon('dashboard', 14) ?>
                                 <span><?= $isStudent ? 'Student Portal' : 'Dashboard' ?></span>
+                            </a>
+                            <a href="<?= site_url('profile') ?>" class="erp-dropdown-item" role="menuitem">
+                                <?= erpIcon('user', 14) ?>
+                                <span>My Profile</span>
                             </a>
                             <a href="<?= site_url('notifications') ?>" class="erp-dropdown-item" role="menuitem">
                                 <?= erpIcon('bell', 14) ?>
