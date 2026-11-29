@@ -11,7 +11,7 @@ $routes->setAutoRoute(false);
 // --- Public / Auth ---
 $routes->get('login', 'AuthController::login');
 $routes->post('login', 'AuthController::attemptLogin');
-$routes->get('logout', 'AuthController::logout');
+$routes->match(['GET', 'POST'], 'logout', 'AuthController::logout');
 $routes->match(['GET', 'POST'], 'setup-admin', 'AuthController::setupAdmin');
 
 // --- Dashboard, Profile & Notifications (authenticated) ---
