@@ -3,6 +3,8 @@
 namespace App\Controllers;
 
 use App\Libraries\FeeService;
+use App\Models\CourseModel;
+use App\Models\DepartmentModel;
 
 class CourseController extends BaseController
 {
@@ -12,34 +14,20 @@ class CourseController extends BaseController
         $deptFilter = trim((string)$this->request->getGet('department_id'));
         $statusFilter = trim((string)$this->request->getGet('status'));
 
-        $builder = $this->db->table('tbl_course c')
-            ->select("c.*, d.departmentname, (SELECT COUNT(*) FROM tbl_students st WHERE st.course_id = c.id) AS student_count")
-            ->join('tbl_department d', 'c.departmentid = d.id', 'left');
-
-        if ($search !== '') {
-            $builder->groupStart()->like('c.coursename', $search)->orLike('c.course_code', $search)->groupEnd();
-        }
-        if ($deptFilter !== '' && ctype_digit($deptFilter)) {
-            $builder->where('c.departmentid', (int)$deptFilter);
-        }
-        if (in_array($statusFilter, ['Active', 'Inactive'], true)) {
-            $builder->where('c.status', $statusFilter);
-        }
-
-        $courses = $builder->orderBy('c.id', 'DESC')->get()->getResultArray();
-        $departments = $this->db->table('tbl_department')->orderBy('departmentname', 'ASC')->get()->getResultArray();
+        $courses = (new CourseModel())->listWithCounts($search, $deptFilter, $statusFilter);
+        $departments = (new DepartmentModel())->orderBy('departmentname', 'ASC')->findAll();
         $pageActions = has_permission('course.create')
             ? '<a href="' . site_url('course/add') . '" class="erp-btn">' . erpIcon('plus', 15) . '<span>Add Course</span></a>'
             : '';
 
         return view('course/list', [
-            'pageTitle' => 'Courses',
+            'pageTitle'    => 'Courses',
             'pageSubtitle' => 'Manage academic degree programs, semester structures, and program fees.',
-            'pageActions' => $pageActions,
-            'courses' => $courses,
-            'departments' => $departments,
-            'search' => $search,
-            'deptFilter' => $deptFilter,
+            'pageActions'  => $pageActions,
+            'courses'      => $courses,
+            'departments'  => $departments,
+            'search'       => $search,
+            'deptFilter'   => $deptFilter,
             'statusFilter' => $statusFilter,
         ]);
     }

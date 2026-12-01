@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\RbacService;
+use App\Models\RoleModel;
 
 class RoleController extends BaseController
 {
@@ -12,19 +13,13 @@ class RoleController extends BaseController
             return $this->denyAccess('roles.manage');
         }
 
-        $roles = $this->db->query("
-            SELECT r.*,
-                   (SELECT COUNT(*) FROM tbl_role_permissions rp WHERE rp.role_id = r.id) AS perm_count,
-                   (SELECT COUNT(*) FROM tbl_users u WHERE u.role_id = r.id) AS user_count
-            FROM tbl_roles r
-            ORDER BY r.role_name ASC
-        ")->getResultArray();
+        $roles = (new RoleModel())->listWithCounts();
 
         return view('roles/index', [
-            'pageTitle' => 'Roles & Permissions',
+            'pageTitle'    => 'Roles & Permissions',
             'pageSubtitle' => 'Define ERP roles and granular module capabilities.',
-            'pageActions' => '<a href="' . site_url('roles/add') . '" class="erp-btn">' . erpIcon('plus', 15) . '<span>Add Role</span></a>',
-            'roles' => $roles,
+            'pageActions'  => '<a href="' . site_url('roles/add') . '" class="erp-btn">' . erpIcon('plus', 15) . '<span>Add Role</span></a>',
+            'roles'        => $roles,
         ]);
     }
 

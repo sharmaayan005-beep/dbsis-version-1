@@ -2,13 +2,19 @@
 
 namespace App\Controllers;
 
+use App\Models\AttendanceRecordModel;
+use App\Models\AttendanceSessionModel;
+use App\Models\CourseModel;
+use App\Models\FacultyModel;
+use App\Models\SubjectModel;
+
 class AttendanceController extends BaseController
 {
     public function index()
     {
         $canManage = has_permission('attendance.manage');
-        $courses = $this->db->table('tbl_course')->orderBy('coursename', 'ASC')->get()->getResultArray();
-        $subjects = $this->db->table('tbl_subjects')->orderBy('subject_code', 'ASC')->get()->getResultArray();
+        $courses = (new CourseModel())->orderBy('coursename', 'ASC')->findAll();
+        $subjects = (new SubjectModel())->orderBy('subject_code', 'ASC')->findAll();
 
         $dateFrom = trim((string)$this->request->getGet('date_from'));
         $dateTo = trim((string)$this->request->getGet('date_to'));
@@ -16,53 +22,45 @@ class AttendanceController extends BaseController
         $semesterFilter = trim((string)$this->request->getGet('semester'));
         $subjectFilter = trim((string)$this->request->getGet('subject_id'));
 
-        $totalSessions = (int)$this->db->table('tbl_attendance_sessions')->countAllResults();
-        $todaySessions = (int)$this->db->query("SELECT COUNT(*) AS c FROM tbl_attendance_sessions WHERE attendance_date = CURDATE()")->getRow()->c;
-        $recSum = $this->db->query("SELECT COUNT(*) AS t, SUM(CASE WHEN status IN ('Present','Late') THEN 1 ELSE 0 END) AS a FROM tbl_attendance_records")->getRowArray() ?? [];
-        $avgAtt = ((int)($recSum['t'] ?? 0)) > 0 ? round(((int)$recSum['a'] / (int)$recSum['t']) * 100, 1) : 0.0;
+        $sessionModel = new AttendanceSessionModel();
+        $totalSessions = (int)$sessionModel->countAllResults();
+        $todaySessions = (int)$this->db->query('SELECT COUNT(*) AS c FROM tbl_attendance_sessions WHERE attendance_date = CURDATE()')->getRow()->c;
+        $recSummary = (new AttendanceRecordModel())->getOverallSummary();
+        $sessions = $sessionModel->listWithSummary([
+            'date_from'  => $dateFrom,
+            'date_to'    => $dateTo,
+            'course_id'  => $courseFilter,
+            'semester'   => $semesterFilter,
+            'subject_id' => $subjectFilter,
+        ], 50);
 
-        $builder = $this->db->table('tbl_attendance_sessions a')
-            ->select("a.*, c.coursename, s.subject_code, s.subject_name, f.fullname AS faculty_name,
-                      (SELECT COUNT(*) FROM tbl_attendance_records r WHERE r.session_id = a.id) AS total_marked,
-                      (SELECT COUNT(*) FROM tbl_attendance_records r WHERE r.session_id = a.id AND r.status IN ('Present','Late')) AS present_count")
-            ->join('tbl_course c', 'a.course_id = c.id')
-            ->join('tbl_subjects s', 'a.subject_id = s.id')
-            ->join('tbl_faculty f', 'a.faculty_id = f.id', 'left');
-
-        if ($dateFrom !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) $builder->where('a.attendance_date >=', $dateFrom);
-        if ($dateTo !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) $builder->where('a.attendance_date <=', $dateTo);
-        if ($courseFilter !== '' && ctype_digit($courseFilter)) $builder->where('a.course_id', (int)$courseFilter);
-        if ($semesterFilter !== '' && ctype_digit($semesterFilter)) $builder->where('a.semester', (int)$semesterFilter);
-        if ($subjectFilter !== '' && ctype_digit($subjectFilter)) $builder->where('a.subject_id', (int)$subjectFilter);
-
-        $sessions = $builder->orderBy('a.attendance_date', 'DESC')->orderBy('a.id', 'DESC')->limit(50)->get()->getResultArray();
         $pageActions = '<a href="' . site_url('attendance/report') . '" class="erp-btn erp-btn-secondary">' . erpIcon('sliders', 14) . '<span>Attendance Report</span></a>'
             . ($canManage ? '<a href="' . site_url('attendance/mark') . '" class="erp-btn">' . erpIcon('clipboard-check', 15) . '<span>Mark Attendance</span></a>' : '');
 
         return view('attendance/index', [
-            'pageTitle' => 'Attendance Register',
-            'pageSubtitle' => 'Track daily subject attendance sessions and monitor student attendance thresholds.',
-            'pageActions' => $pageActions,
-            'totalSessions' => $totalSessions,
-            'todaySessions' => $todaySessions,
-            'avgAtt' => $avgAtt,
-            'sessions' => $sessions,
-            'courses' => $courses,
-            'subjects' => $subjects,
-            'dateFrom' => $dateFrom,
-            'dateTo' => $dateTo,
-            'courseFilter' => $courseFilter,
+            'pageTitle'      => 'Attendance Register',
+            'pageSubtitle'   => 'Track daily subject attendance sessions and monitor student attendance thresholds.',
+            'pageActions'    => $pageActions,
+            'totalSessions'  => $totalSessions,
+            'todaySessions'  => $todaySessions,
+            'avgAtt'         => $recSummary['pct'],
+            'sessions'       => $sessions,
+            'courses'        => $courses,
+            'subjects'       => $subjects,
+            'dateFrom'       => $dateFrom,
+            'dateTo'         => $dateTo,
+            'courseFilter'   => $courseFilter,
             'semesterFilter' => $semesterFilter,
-            'subjectFilter' => $subjectFilter,
-            'canManage' => $canManage,
+            'subjectFilter'  => $subjectFilter,
+            'canManage'      => $canManage,
         ]);
     }
 
     public function mark()
     {
-        $courses = $this->db->table('tbl_course')->where('status', 'Active')->orderBy('coursename', 'ASC')->get()->getResultArray();
-        $subjects = $this->db->table('tbl_subjects')->where('status', 'Active')->orderBy('subject_code', 'ASC')->get()->getResultArray();
-        $facultyList = $this->db->table('tbl_faculty')->where('status', 'Active')->orderBy('fullname', 'ASC')->get()->getResultArray();
+        $courses = (new CourseModel())->where('status', 'Active')->orderBy('coursename', 'ASC')->findAll();
+        $subjects = (new SubjectModel())->where('status', 'Active')->orderBy('subject_code', 'ASC')->findAll();
+        $facultyList = (new FacultyModel())->where('status', 'Active')->orderBy('fullname', 'ASC')->findAll();
 
         $sessionId = (int)$this->request->getGet('session_id');
         $attendanceDate = trim((string)($this->request->getGet('attendance_date') ?: date('Y-m-d')));

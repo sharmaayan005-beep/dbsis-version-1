@@ -2,6 +2,8 @@
 
 namespace App\Controllers;
 
+use App\Models\DepartmentModel;
+
 class DepartmentController extends BaseController
 {
     public function index()
@@ -9,28 +11,17 @@ class DepartmentController extends BaseController
         $search = trim((string)$this->request->getGet('search'));
         $statusFilter = trim((string)$this->request->getGet('status'));
 
-        $builder = $this->db->table('tbl_department d')
-            ->select("d.*, f.fullname AS hod_name, (SELECT COUNT(*) FROM tbl_course c WHERE c.departmentid = d.id) AS course_count, (SELECT COUNT(*) FROM tbl_faculty fac WHERE fac.departmentid = d.id) AS faculty_count, (SELECT COUNT(*) FROM tbl_students st WHERE st.department_id = d.id) AS student_count")
-            ->join('tbl_faculty f', 'd.hod_faculty_id = f.id', 'left');
-
-        if ($search !== '') {
-            $builder->groupStart()->like('d.departmentname', $search)->orLike('d.department_code', $search)->orLike('d.location', $search)->groupEnd();
-        }
-        if (in_array($statusFilter, ['Active', 'Inactive'], true)) {
-            $builder->where('d.status', $statusFilter);
-        }
-
-        $departments = $builder->orderBy('d.id', 'DESC')->get()->getResultArray();
+        $departments = (new DepartmentModel())->listWithCounts($search, $statusFilter);
         $pageActions = has_permission('department.create')
             ? '<a href="' . site_url('department/add') . '" class="erp-btn">' . erpIcon('plus', 15) . '<span>Add Department</span></a>'
             : '';
 
         return view('department/list', [
-            'pageTitle' => 'Departments',
+            'pageTitle'    => 'Departments',
             'pageSubtitle' => 'Manage academic departments, codes, Heads of Department, and capacity.',
-            'pageActions' => $pageActions,
-            'departments' => $departments,
-            'search' => $search,
+            'pageActions'  => $pageActions,
+            'departments'  => $departments,
+            'search'       => $search,
             'statusFilter' => $statusFilter,
         ]);
     }

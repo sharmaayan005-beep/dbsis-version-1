@@ -79,7 +79,8 @@ $routes->group('students', ['filter' => 'auth'], static function ($routes) {
 
 // --- Subjects ---
 $routes->group('subjects', ['filter' => 'auth'], static function ($routes) {
-    $routes->match(['GET', 'POST'], '/', 'SubjectController::index', ['filter' => 'permission:subject.view']);
+    $routes->get('/', 'SubjectController::index', ['filter' => 'permission:subject.view']);
+    $routes->post('/', 'SubjectController::index', ['filter' => 'permission:subject.manage']);
     $routes->match(['GET', 'POST'], 'add', 'SubjectController::add', ['filter' => 'permission:subject.manage']);
     $routes->match(['GET', 'POST'], 'edit/(:num)', 'SubjectController::edit/$1', ['filter' => 'permission:subject.manage']);
     $routes->post('delete', 'SubjectController::delete', ['filter' => 'permission:subject.manage']);
@@ -107,18 +108,22 @@ $routes->group('examination', ['filter' => 'auth'], static function ($routes) {
     $routes->get('/', 'ExaminationController::index', ['filter' => 'permission:exam.view']);
     $routes->match(['GET', 'POST'], 'add', 'ExaminationController::add', ['filter' => 'permission:exam.manage']);
     $routes->match(['GET', 'POST'], 'edit/(:num)', 'ExaminationController::edit/$1', ['filter' => 'permission:exam.manage']);
-    $routes->match(['GET', 'POST'], 'view/(:num)', 'ExaminationController::view/$1', ['filter' => 'permission:exam.view']);
+    $routes->get('view/(:num)', 'ExaminationController::view/$1', ['filter' => 'permission:exam.view']);
+    $routes->post('view/(:num)', 'ExaminationController::view/$1', ['filter' => 'permission:exam.manage']);
     $routes->match(['GET', 'POST'], 'marks', 'ExaminationController::marks', ['filter' => 'permission:exam.manage']);
     $routes->get('results', 'ExaminationController::results', ['filter' => 'permission:exam.view']);
-    $routes->match(['GET', 'POST'], 'online-tests', 'ExaminationController::onlineTests', ['filter' => 'permission:exam.view']);
-    $routes->match(['GET', 'POST'], 'exam-forms', 'ExaminationController::examForms', ['filter' => 'permission:exam.view']);
+    $routes->get('online-tests', 'ExaminationController::onlineTests', ['filter' => 'permission:exam.view']);
+    $routes->post('online-tests', 'ExaminationController::onlineTests', ['filter' => 'permission:exam.manage']);
+    $routes->get('exam-forms', 'ExaminationController::examForms', ['filter' => 'permission:exam.view']);
+    $routes->post('exam-forms', 'ExaminationController::examForms', ['filter' => 'permission:exam.manage']);
     $routes->post('delete', 'ExaminationController::delete', ['filter' => 'permission:exam.manage']);
 });
 
 // --- Fees & Finance ---
 $routes->group('fees', ['filter' => 'auth'], static function ($routes) {
     $routes->get('/', 'FeeController::index', ['filter' => 'permission:fees.view']);
-    $routes->match(['GET', 'POST'], 'structures', 'FeeController::structures', ['filter' => 'permission:fees.view']);
+    $routes->get('structures', 'FeeController::structures', ['filter' => 'permission:fees.view']);
+    $routes->post('structures', 'FeeController::structures', ['filter' => 'permission:fees.manage']);
     $routes->match(['GET', 'POST'], 'structure-edit/(:num)', 'FeeController::structureEdit/$1', ['filter' => 'permission:fees.manage']);
     $routes->post('structure-delete', 'FeeController::structureDelete', ['filter' => 'permission:fees.manage']);
     $routes->match(['GET', 'POST'], 'assign', 'FeeController::assign', ['filter' => 'permission:fees.manage']);

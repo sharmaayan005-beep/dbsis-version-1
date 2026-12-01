@@ -2,7 +2,7 @@
 
 <?= $this->section('content') ?>
 <?php $balanceDue = max(0.0, round((float)$receipt['net_amount'] - (float)$receipt['paid_amount'], 2)); ?>
-<div class="erp-panel" style="max-width:760px;">
+<div class="erp-panel erp-receipt-sheet" style="max-width:760px; margin:0 auto; padding:28px;">
     <div class="erp-panel-header">
         <div>
             <h2>DBSIS Official Fee Receipt</h2>

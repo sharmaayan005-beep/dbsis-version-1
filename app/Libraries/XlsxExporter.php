@@ -43,6 +43,90 @@ class XlsxExporter
         return $cand;
     }
 
+    /**
+     * Build worksheet XML into a temporary stream (avoids holding large DOM/XML strings twice in RAM).
+     *
+     * @return resource
+     */
+    public static function buildWorksheetXmlStream(array $headers, array $rows)
+    {
+        $tempFile = tempnam(sys_get_temp_dir(), 'dbsis_ws_');
+        $xw = new \XMLWriter();
+        if ($tempFile !== false && $xw->openUri($tempFile)) {
+            $xw->startDocument('1.0', 'UTF-8', 'yes');
+            $xw->startElement('worksheet');
+            $xw->writeAttribute('xmlns', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
+            $xw->startElement('sheetData');
+
+            $rowNum = 1;
+            $xw->startElement('row');
+            $xw->writeAttribute('r', (string)$rowNum);
+            foreach (array_values($headers) as $cIdx => $h) {
+                $ref = self::columnLetter($cIdx + 1) . $rowNum;
+                $xw->startElement('c');
+                $xw->writeAttribute('r', $ref);
+                $xw->writeAttribute('t', 'inlineStr');
+                $xw->writeAttribute('s', '1');
+                $xw->startElement('is');
+                $xw->writeElement('t', self::safeString($h));
+                $xw->endElement();
+                $xw->endElement();
+            }
+            $xw->endElement();
+
+            $flushCount = 0;
+            foreach ($rows as $row) {
+                $rowNum++;
+                $xw->startElement('row');
+                $xw->writeAttribute('r', (string)$rowNum);
+                foreach (array_values($row) as $cIdx => $val) {
+                    $ref = self::columnLetter($cIdx + 1) . $rowNum;
+                    $xw->startElement('c');
+                    $xw->writeAttribute('r', $ref);
+                    if (is_int($val) || is_float($val)) {
+                        $xw->writeAttribute('s', '0');
+                        $xw->writeElement('v', (string)$val);
+                    } else {
+                        $xw->writeAttribute('t', 'inlineStr');
+                        $xw->writeAttribute('s', '0');
+                        $xw->startElement('is');
+                        $xw->writeElement('t', self::safeString($val));
+                        $xw->endElement();
+                    }
+                    $xw->endElement();
+                }
+                $xw->endElement();
+                if ((++$flushCount % 250) === 0) {
+                    $xw->flush();
+                }
+            }
+
+            $xw->endElement();
+            $xw->endElement();
+            $xw->endDocument();
+            $xw->flush();
+            unset($xw);
+
+            $stream = fopen('php://temp', 'w+b');
+            $src = fopen($tempFile, 'rb');
+            if ($src !== false) {
+                stream_copy_to_stream($src, $stream);
+                fclose($src);
+            }
+            @unlink($tempFile);
+            rewind($stream);
+            return $stream;
+        }
+
+        if ($tempFile !== false) {
+            @unlink($tempFile);
+        }
+        $stream = fopen('php://temp', 'w+b');
+        fwrite($stream, self::buildWorksheetXml($headers, $rows));
+        rewind($stream);
+        return $stream;
+    }
+
     public static function buildWorksheetXml(array $headers, array $rows): string
     {
         $xw = new \XMLWriter();
@@ -99,20 +183,28 @@ class XlsxExporter
 
     public static function packZip(array $files): string
     {
-        $localData = '';
+        $zipStream = fopen('php://temp', 'w+b');
         $centralDir = '';
         $offset = 0;
 
         $dosTime = ((int)date('H') << 11) | ((int)date('i') << 5) | intdiv((int)date('s'), 2);
         $dosDate = (((max(1980, (int)date('Y')) - 1980) << 9) | ((int)date('n') << 5) | (int)date('j'));
 
-        foreach ($files as $name => $content) {
-            $nameBytes = str_replace('\\', '/', $name);
+        foreach ($files as $name => $contentOrStream) {
+            if (is_resource($contentOrStream)) {
+                rewind($contentOrStream);
+                $content = stream_get_contents($contentOrStream) ?: '';
+                fclose($contentOrStream);
+            } else {
+                $content = (string)$contentOrStream;
+            }
+            $nameBytes = str_replace('\\', '/', (string)$name);
             $uncompSize = strlen($content);
             $crc = (int)hexdec(hash('crc32b', $content));
             $compressed = gzdeflate($content, 6);
+            unset($content);
             $method = ($compressed !== false) ? 8 : 0;
-            $payload = ($compressed !== false) ? $compressed : $content;
+            $payload = ($compressed !== false) ? $compressed : '';
             $compSize = strlen($payload);
             $nameLen = strlen($nameBytes);
 
@@ -130,7 +222,10 @@ class XlsxExporter
                 $nameLen,
                 0
             );
-            $localData .= $localHeader . $nameBytes . $payload;
+            fwrite($zipStream, $localHeader);
+            fwrite($zipStream, $nameBytes);
+            fwrite($zipStream, $payload);
+            unset($payload, $compressed);
 
             $cdEntry = pack(
                 'VvvvvvvVVVvvvvvVV',
@@ -159,7 +254,12 @@ class XlsxExporter
         $cdSize = strlen($centralDir);
         $count = count($files);
         $eocd = pack('VvvvvVVv', 0x06054B50, 0, 0, $count, $count, $cdSize, $offset, 0);
-        return $localData . $centralDir . $eocd;
+        fwrite($zipStream, $centralDir);
+        fwrite($zipStream, $eocd);
+        rewind($zipStream);
+        $bin = stream_get_contents($zipStream) ?: '';
+        fclose($zipStream);
+        return $bin;
     }
 
     /**
@@ -175,9 +275,9 @@ class XlsxExporter
         $preparedSheets = [];
         foreach ($sheets as $i => $s) {
             $preparedSheets[] = [
-                'id' => $i + 1,
-                'title' => self::sanitizeSheetName((string)($s['title'] ?? ('Sheet' . ($i + 1))), $usedNames),
-                'xml' => self::buildWorksheetXml($s['headers'] ?? [], $s['rows'] ?? []),
+                'id'     => $i + 1,
+                'title'  => self::sanitizeSheetName((string)($s['title'] ?? ('Sheet' . ($i + 1))), $usedNames),
+                'stream' => self::buildWorksheetXmlStream($s['headers'] ?? [], $s['rows'] ?? []),
             ];
         }
 
@@ -243,7 +343,7 @@ class XlsxExporter
             'xl/styles.xml' => $styles,
         ];
         foreach ($preparedSheets as $ps) {
-            $zipFiles['xl/worksheets/sheet' . $ps['id'] . '.xml'] = $ps['xml'];
+            $zipFiles['xl/worksheets/sheet' . $ps['id'] . '.xml'] = $ps['stream'];
         }
 
         return self::packZip($zipFiles);

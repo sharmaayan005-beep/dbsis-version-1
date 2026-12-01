@@ -175,7 +175,16 @@ class NotificationService
         if ($actor['id'] < 1 || $notificationId < 1) {
             return;
         }
-        Database::connect()->query("INSERT IGNORE INTO tbl_notification_reads (notification_id, actor_type, actor_id) VALUES (?, ?, ?)", [$notificationId, $actor['type'], $actor['id']]);
+        $db = Database::connect();
+        [$visSql, $visParams] = self::buildVisibilitySql($actor);
+        $visible = $db->query(
+            "SELECT n.id FROM tbl_notifications n WHERE n.id = ? AND {$visSql} LIMIT 1",
+            array_merge([$notificationId], $visParams)
+        )->getRow();
+        if (!$visible) {
+            return;
+        }
+        $db->query("INSERT IGNORE INTO tbl_notification_reads (notification_id, actor_type, actor_id) VALUES (?, ?, ?)", [$notificationId, $actor['type'], $actor['id']]);
     }
 
     public static function markAllRead(): void

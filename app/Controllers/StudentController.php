@@ -4,6 +4,9 @@ namespace App\Controllers;
 
 use App\Libraries\SemesterDatasetService;
 use App\Libraries\XlsxExporter;
+use App\Models\CourseModel;
+use App\Models\DepartmentModel;
+use App\Models\StudentModel;
 
 class StudentController extends BaseController
 {
@@ -15,40 +18,33 @@ class StudentController extends BaseController
         $semFilter = trim((string)$this->request->getGet('semester'));
         $statusFilter = trim((string)$this->request->getGet('status'));
 
-        $builder = $this->db->table('tbl_students s')
-            ->select('s.*, d.departmentname, c.coursename')
-            ->join('tbl_department d', 's.department_id = d.id')
-            ->join('tbl_course c', 's.course_id = c.id');
+        $students = (new StudentModel())->listDirectory([
+            'search'        => $search,
+            'department_id' => $deptFilter,
+            'course_id'     => $courseFilter,
+            'semester'      => $semFilter,
+            'status'        => $statusFilter,
+        ]);
+        $departments = (new DepartmentModel())->orderBy('departmentname', 'ASC')->findAll();
+        $courses = (new CourseModel())->orderBy('coursename', 'ASC')->findAll();
 
-        if ($search !== '') {
-            $builder->groupStart()->like('s.admission_no', $search)->orLike('s.fullname', $search)->orLike('s.email', $search)->orLike('s.roll_no', $search)->groupEnd();
-        }
-        if ($deptFilter !== '' && ctype_digit($deptFilter)) $builder->where('s.department_id', (int)$deptFilter);
-        if ($courseFilter !== '' && ctype_digit($courseFilter)) $builder->where('s.course_id', (int)$courseFilter);
-        if ($semFilter !== '' && ctype_digit($semFilter)) $builder->where('s.current_semester', (int)$semFilter);
-        if (in_array($statusFilter, ['Active', 'Inactive', 'Graduated', 'Suspended'], true)) $builder->where('s.status', $statusFilter);
-
-        $students = $builder->orderBy('s.id', 'DESC')->get()->getResultArray();
-        $departments = $this->db->table('tbl_department')->orderBy('departmentname', 'ASC')->get()->getResultArray();
-        $courses = $this->db->table('tbl_course')->orderBy('coursename', 'ASC')->get()->getResultArray();
-
-        $qsArr = array_filter(['search' => $search, 'department_id' => $deptFilter, 'course_id' => $courseFilter, 'semester' => $semFilter, 'status' => $statusFilter], fn($v) => $v !== '');
+        $qsArr = array_filter(['search' => $search, 'department_id' => $deptFilter, 'course_id' => $courseFilter, 'semester' => $semFilter, 'status' => $statusFilter], static fn($v) => $v !== '');
         $qs = $qsArr ? ('?' . http_build_query($qsArr)) : '';
         $pageActions = '<a href="' . site_url('students/semester-report' . $qs) . '" class="erp-btn erp-btn-secondary">' . erpIcon('layers', 15) . '<span>Semester-Wise Data</span></a>'
             . '<a href="' . site_url('students/export-excel?' . http_build_query(array_merge($qsArr, ['format' => 'xlsx']))) . '" class="erp-btn erp-btn-secondary">' . erpIcon('download', 15) . '<span>Export All Students (.xlsx)</span></a>'
             . (has_permission('student.create') ? '<a href="' . site_url('students/add') . '" class="erp-btn">' . erpIcon('user-plus', 15) . '<span>Add Student</span></a>' : '');
 
         return view('students/list', [
-            'pageTitle' => 'Students',
+            'pageTitle'    => 'Students',
             'pageSubtitle' => 'Manage student admissions, course enrollments, semesters, and portal accounts.',
-            'pageActions' => $pageActions,
-            'students' => $students,
-            'departments' => $departments,
-            'courses' => $courses,
-            'search' => $search,
-            'deptFilter' => $deptFilter,
+            'pageActions'  => $pageActions,
+            'students'     => $students,
+            'departments'  => $departments,
+            'courses'      => $courses,
+            'search'       => $search,
+            'deptFilter'   => $deptFilter,
             'courseFilter' => $courseFilter,
-            'semFilter' => $semFilter,
+            'semFilter'    => $semFilter,
             'statusFilter' => $statusFilter,
         ]);
     }

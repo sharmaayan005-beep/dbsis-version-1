@@ -92,15 +92,19 @@ class SemesterDatasetService
         };
     }
 
-    public static function getDataset(array $filters = [], array $scopes = []): array
+    /**
+     * Backfill missing current-semester tracking rows idempotently (at most once per request).
+     */
+    public static function ensureStudentSemesterBackfill(): void
     {
-        $db = Database::connect();
-        $canAttendance = (bool)($scopes['attendance'] ?? true);
-        $canExams = (bool)($scopes['exams'] ?? true);
-        $canFees = (bool)($scopes['fees'] ?? true);
-        $canLibrary = (bool)($scopes['library'] ?? true);
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
 
         try {
+            $db = Database::connect();
             $term = self::getCurrentAcademicTerm();
             $db->query("
                 INSERT IGNORE INTO tbl_student_semesters
@@ -114,7 +118,20 @@ class SemesterDatasetService
                 (string)$term['academic_year'],
             ]);
         } catch (\Throwable $e) {
-            return [];
+            // Keep resilient
+        }
+    }
+
+    public static function getDataset(array $filters = [], array $scopes = []): array
+    {
+        $db = Database::connect();
+        $canAttendance = (bool)($scopes['attendance'] ?? true);
+        $canExams = (bool)($scopes['exams'] ?? true);
+        $canFees = (bool)($scopes['fees'] ?? true);
+        $canLibrary = (bool)($scopes['library'] ?? true);
+
+        if (empty($filters['student_id'])) {
+            self::ensureStudentSemesterBackfill();
         }
 
         $builder = $db->table('tbl_student_semesters ss')
