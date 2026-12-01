@@ -119,6 +119,23 @@ if (!isset($breadcrumbs) || !is_array($breadcrumbs)) {
         $breadcrumbs[] = ['label' => $pageTitle, 'url' => null];
     }
 }
+
+$this->setData([
+    'isStudent' => $isStudent,
+    'adminName' => $adminName,
+    'adminEmail' => $adminEmail,
+    'roleLabel' => $roleLabel,
+    'adminInitial' => $adminInitial,
+    'canManageUsers' => $canManageUsers,
+    'canManageRoles' => $canManageRoles,
+    'unreadNotificationsCount' => $unreadNotificationsCount,
+    'recentNavbarNotifications' => $recentNavbarNotifications,
+    'mapCi4Url' => $mapCi4Url,
+    'isNavPrefix' => $isNavPrefix,
+    'isExactPath' => $isExactPath,
+    'flash' => $flash,
+    'breadcrumbs' => $breadcrumbs,
+]);
 ?>
 <!DOCTYPE html>
 <html lang="en">
