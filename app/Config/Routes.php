@@ -8,7 +8,8 @@ $routes->setDefaultController('DashboardController');
 $routes->setDefaultMethod('index');
 $routes->setAutoRoute(false);
 
-// --- Public / Auth ---
+// --- Public / Auth / Health ---
+$routes->get('healthz', static fn() => service('response')->setStatusCode(200)->setBody('ok'));
 $routes->get('login', 'AuthController::login');
 $routes->post('login', 'AuthController::attemptLogin');
 $routes->match(['GET', 'POST'], 'logout', 'AuthController::logout');

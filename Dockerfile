@@ -26,10 +26,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         zip \
     && rm -rf /var/lib/apt/lists/*
 
-# Enable Apache modules needed for clean URLs and proxy headers
+# Enable Apache modules and tune MPM prefork for 512MB container limits (Render Free tier)
 RUN a2enmod rewrite headers \
     && printf "ServerName localhost\n" > /etc/apache2/conf-available/servername.conf \
-    && a2enconf servername
+    && printf "<IfModule mpm_prefork_module>\n    StartServers 2\n    MinSpareServers 2\n    MaxSpareServers 4\n    MaxRequestWorkers 15\n    MaxConnectionsPerChild 500\n</IfModule>\n" > /etc/apache2/conf-available/mpm-limits.conf \
+    && a2enconf servername mpm-limits
 
 # Configure PHP for production container execution
 RUN { \
@@ -37,13 +38,14 @@ RUN { \
         echo "display_errors = Off"; \
         echo "log_errors = On"; \
         echo "error_log = /dev/stderr"; \
-        echo "memory_limit = 256M"; \
+        echo "memory_limit = 128M"; \
         echo "upload_max_filesize = 20M"; \
         echo "post_max_size = 24M"; \
-        echo "max_execution_time = 60"; \
+        echo "max_execution_time = 30"; \
+        echo "default_socket_timeout = 10"; \
         echo "date.timezone = UTC"; \
         echo "opcache.enable = 1"; \
-        echo "opcache.memory_consumption = 128"; \
+        echo "opcache.memory_consumption = 64"; \
         echo "opcache.interned_strings_buffer = 16"; \
         echo "opcache.max_accelerated_files = 10000"; \
         echo "opcache.validate_timestamps = 1"; \
@@ -79,6 +81,6 @@ RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
 EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD sh -c 'curl -fsS "http://127.0.0.1:${PORT:-80}/login" >/dev/null || exit 1'
+    CMD sh -c 'curl -fsS "http://127.0.0.1:${PORT:-80}/healthz" >/dev/null || exit 1'
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
